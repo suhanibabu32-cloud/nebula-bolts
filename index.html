@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Nebula Bolts – Cosmic Puzzle</title>
+<script src="https://game-cdn.poki.com/scripts/v2/poki-sdk.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; }
+  body { background: #0a0e27; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; user-select: none; transition: background 0.6s ease; }
+  #gameRoot { position: relative; width: 100vw; height: 100vh; height: 100dvh; background: #0a0e27; overflow: hidden; }
+  #app { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 8px 10px 10px; }
+  #topBar { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; flex-shrink: 0; }
+  #gameTitle { font-size: clamp(16px, 2.4vh, 26px); font-weight: 900; background: linear-gradient(90deg, #00f0ff, #b967ff, #ff6ec7, #ffd93d, #00f0ff); background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; letter-spacing: 1px; animation: titleShift 4s linear infinite; text-align: center; filter: drop-shadow(0 0 8px rgba(0,240,255,0.6)); }
+  @keyframes titleShift { 0%{background-position:0% 50%} 100%{background-position:300% 50%} }
+  #header { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  #levelLabel { font-size: clamp(11px, 1.6vh, 14px); font-weight: 700; color: #00f0ff; text-shadow: 0 0 6px rgba(0,240,255,0.5); flex: 1; }
+  #scoreLabel { font-size: clamp(12px, 1.8vh, 16px); font-weight: 700; color: #ffd93d; text-shadow: 0 0 6px rgba(255,217,61,0.5); white-space: nowrap; }
+  #comboLabel { font-size: clamp(12px, 1.7vh, 15px); font-weight: 800; color: #ff6ec7; text-shadow: 0 0 8px rgba(255,110,199,0.8); min-width: 60px; text-align: center; }
+  #hearts { display: flex; gap: 5px; font-size: clamp(14px, 2.2vh, 20px); }
+  .core { color: #00f0ff; text-shadow: 0 0 8px rgba(0,240,255,0.8); transition: all 0.3s; }
+  .core.lost { color: #2d3748; text-shadow: none; transform: scale(0.75); }
+  #boardWrap { position: relative; width: min(94vw, 68vh); width: min(94vw, 68dvh); aspect-ratio: 1 / 1; flex-shrink: 0; }
+  canvas { width: 100%; height: 100%; display: block; border-radius: 16px; background: #0f1433; box-shadow: 0 0 30px rgba(0,240,255,0.15), inset 0 0 30px rgba(0,0,0,0.5); touch-action: none; transition: background 0.5s; }
+  #overlay { position: absolute; inset: 0; border-radius: 16px; background: rgba(10,14,39,0.94); display: none; flex-direction: column; align-items: center; justify-content: center; gap: 12px; z-index: 10; padding: 18px; text-align: center; border: 1px solid rgba(0,240,255,0.3); }
+  #overlay.show { display: flex; }
+  #overlayTitle { font-size: clamp(20px, 3vh, 30px); font-weight: 900; background: linear-gradient(90deg, #00f0ff, #b967ff, #ff6ec7); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  #overlayMsg { font-size: clamp(13px, 1.8vh, 16px); color: #a0aec0; line-height: 1.4; }
+  #overlayScore { font-size: clamp(17px, 2.4vh, 22px); font-weight: 800; color: #ffd93d; text-shadow: 0 0 10px rgba(255,217,61,0.5); }
+  button { background: linear-gradient(135deg, #00f0ff, #b967ff); color: #0a0e27; border: none; border-radius: 12px; padding: 10px 26px; font-size: clamp(13px, 1.9vh, 17px); font-weight: 900; cursor: pointer; transition: transform 0.15s; box-shadow: 0 0 16px rgba(0,240,255,0.4); }
+  button:active { transform: scale(0.95); }
+  button:disabled { background: #2d3748; color: #718096; box-shadow: none; cursor: default; }
+  #bottomBar { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; flex-shrink: 0; }
+  #controls { display: flex; gap: 10px; }
+  .btn-small { background: rgba(0,240,255,0.15); color: #00f0ff; padding: 8px 18px; font-size: clamp(11px, 1.6vh, 14px); box-shadow: none; border: 1px solid rgba(0,240,255,0.3); }
+  .hint { font-size: clamp(10px, 1.4vh, 13px); color: #718096; text-align: center; }
+  #menuScreen { position: absolute; inset: 0; z-index: 50; background: radial-gradient(ellipse at center, #1a1f4e 0%, #0a0e27 100%); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; transition: opacity 0.4s; }
+  #menuScreen.hide { opacity: 0; pointer-events: none; }
+  #menuTitle { font-size: clamp(28px, 6vh, 56px); font-weight: 900; background: linear-gradient(90deg, #00f0ff, #b967ff, #ff6ec7, #ffd93d, #00f0ff); background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: titleShift 4s linear infinite; letter-spacing: 1px; line-height: 1.15; filter: drop-shadow(0 0 20px rgba(0,240,255,0.5)); }
+  #menuSub { font-size: clamp(11px, 1.7vh, 16px); color: #b967ff; font-weight: 700; letter-spacing: 2px; text-shadow: 0 0 10px rgba(185,103,255,0.6); }
+  #menuPlay { background: linear-gradient(135deg, #00f0ff, #b967ff); color: #0a0e27; font-size: clamp(16px, 2.8vh, 22px); font-weight: 900; padding: 16px 50px; border-radius: 16px; box-shadow: 0 0 30px rgba(0,240,255,0.5); }
+  #menuHint { font-size: clamp(11px, 1.6vh, 15px); color: #a0aec0; margin-top: 6px; line-height: 1.5; max-width: 360px; }
+  #menuCores { font-size: clamp(20px, 3.2vh, 30px); letter-spacing: 5px; }
+  .menu-core { color: #00f0ff; text-shadow: 0 0 12px rgba(0,240,255,0.8); }
+  #langWrap { display: flex; align-items: center; gap: 8px; background: rgba(0,240,255,0.1); padding: 7px 14px; border-radius: 12px; border: 1px solid rgba(0,240,255,0.3); }
+  #langWrap label { font-size: 14px; color: #00f0ff; font-weight: 700; }
+  #langSelect { background: rgba(10,14,39,0.9); color: #00f0ff; border: 1px solid rgba(0,240,255,0.4); border-radius: 8px; padding: 8px 12px; font-size: 14px; font-weight: 700; cursor: pointer; max-width: 180px; }
+  [dir="rtl"] { direction: rtl; }
+</style>
+</head>
+<body>
+<div id="gameRoot">
+<div id="menuScreen">
+  <div id="menuCores"><span class="menu-core">✦✦✦✦✦</span></div>
+  <div id="menuTitle" data-i18n="title">Nebula<br>Bolts</div>
+  <div id="menuSub" data-i18n="subtitle">COSMIC PUZZLE • 300 STAGES</div>
+  <div id="langWrap"><label for="langSelect">🌐</label><select id="langSelect"></select></div>
+  <button id="menuPlay" data-i18n="play">▶ PLAY</button>
+  <div id="menuHint" data-i18n="menuHint">Tap a glowing bolt → it shoots out in the direction its tip points.<br>If blocked, clear the blocking bolt first! ⚡</div>
+</div>
+<div id="app">
+  <div id="topBar">
+    <div id="gameTitle" data-i18n="titleShort">Nebula Bolts – Cosmic Puzzle</div>
+    <div id="header">
+      <div id="levelLabel"></div>
+      <div id="comboLabel"></div>
+      <div id="scoreLabel">★ 0</div>
+    </div>
+    <div id="hearts"></div>
+  </div>
+  <div id="boardWrap">
+    <canvas id="board"></canvas>
+    <div id="overlay">
+      <div id="overlayTitle"></div>
+      <div id="overlayMsg"></div>
+      <div id="overlayScore"></div>
+      <button id="overlayBtn">Play</button>
+    </div>
+  </div>
+  <div id="bottomBar">
+    <div id="controls">
+      <button class="btn-small" id="restartBtn" data-i18n="restart">Restart</button>
+      <button class="btn-small" id="nextBtn" disabled data-i18n="nextLevel">Next Stage</button>
+    </div>
+    <div class="hint" data-i18n="gameHint">Tap a bolt → shoots out in tip direction ⚡</div>
+  </div>
+</div>
+</div>
+
+<script>
+// ============ SAFE STORAGE ============
+const SafeStorage = {
+  get(k){ try{ return localStorage.getItem(k); } catch(e){ return null; } },
+  set(k,v){ try{ localStorage.setItem(k,v); } catch(e){} }
+};
+
+// ============ POKI WRAPPER (Poki-ready) ============
+const Poki = {
+  ready: false,
+  init() {
+    return new Promise((resolve) => {
+      if (!window.PokiSDK) { resolve(false); return; }
+      const timeout = setTimeout(() => resolve(false), 3000);
+      PokiSDK.init().then(() => { clearTimeout(timeout); Poki.ready = true; resolve(true); })
+        .catch(() => { clearTimeout(timeout); resolve(false); });
+    });
+  },
+  loadingFinished() { if (window.PokiSDK && Poki.ready) { try { PokiSDK.gameLoadingFinished(); } catch(e){} } },
+  gameplayStart() { if (window.PokiSDK && Poki.ready) { try { PokiSDK.gameplayStart(); } catch(e){} } },
+  gameplayStop() { if (window.PokiSDK && Poki.ready) { try { PokiSDK.gameplayStop(); } catch(e){} } },
+  commercialBreak(onStart) {
+    return new Promise((resolve) => {
+      if (onStart) onStart();
+      if (!window.PokiSDK || !Poki.ready) { resolve(); return; }
+      let resolved = false;
+      const finish = () => { if(!resolved){ resolved = true; resolve(); } };
+      const timeout = setTimeout(finish, 8000);
+      try {
+        PokiSDK.commercialBreak()
+          .then(() => { clearTimeout(timeout); finish(); })
+          .catch(() => { clearTimeout(timeout); finish(); });
+      } catch(e) { clearTimeout(timeout); finish(); }
+    });
+  }
+};
+
+// ============ i18n — 20 LANGUAGES ============
+const I18N = {
+  en: { name:'English', dir:'ltr', title:'Nebula<br>Bolts', titleShort:'Nebula Bolts – Cosmic Puzzle', subtitle:'COSMIC PUZZLE • 300 STAGES', play:'▶ PLAY', restart:'Restart', nextLevel:'Next Stage', menuHint:'Tap a glowing bolt → it shoots out in the direction its tip points.<br>If blocked, clear the blocking bolt first! ⚡', gameHint:'Tap a bolt → shoots out in tip direction ⚡', level:'Stage', score:'★', combo:'COMBO', congrats:'✨ Stage Complete ✨', levelClear:'Stage {n} cleared! Stellar!', gameOver:'Game Over', heartsOut:'Cores depleted! Score: {s}', nextBtn:'Next Stage' },
+  hi: { name:'हिन्दी', dir:'ltr', title:'Nebula<br>Bolts', titleShort:'Nebula Bolts – Cosmic Puzzle', subtitle:'कॉस्मिक पहेली • 300 चरण', play:'▶ खेलें', restart:'दोबारा', nextLevel:'अगला चरण', menuHint:'चमकते बोल्ट पर टैप करें → उसकी नोक की दिशा में निकल जाएगा।<br>रास्ता बंद हो तो पहले रुकने वाला बोल्ट हटाएं! ⚡', gameHint:'बोल्ट पर टैप → नोक की दिशा में निकलेगा ⚡', level:'चरण', score:'★', combo:'कॉम्बो', congrats:'✨ चरण पूरा ✨', levelClear:'चरण {n} पूरा! शानदार!', gameOver:'खेल खत्म', heartsOut:'कोर खत्म! स्कोर: {s}', nextBtn:'अगला चरण' },
+  bn: { name:'বাংলা', dir:'ltr', title:'Nebula<br>Bolts', titleShort:'Nebula Bolts – Cosmic Puzzle', subtitle:'কসমিক ধাঁধা • ৩০০ ধাপ', play:'▶ খেলুন', restart:'আবার', nextLevel:'পরের ধাপ', menuHint:'উজ্জ্বল বোল্টে ট্যাপ করুন → এর ডগা যেদিকে, সেদিকে বেরিয়ে যাবে।<br>পথ বন্ধ থাকলে আগে বাধা দেওয়া বোল্ট সরান! ⚡', gameHint:'বোল্টে ট্যাপ → ডগার দিকে বেরিয়ে যাবে ⚡', level:'ধাপ', score:'★', combo:'কম্বো', congrats:'✨ ধাপ সম্পন্ন ✨', levelClear:'ধাপ {n} সম্পন্ন! দুর্দান্ত!', gameOver:'খেলা শেষ', heartsOut:'কোর শেষ! স্কোর: {s}', nextBtn:'পরের ধাপ' },
+  ta: { name:'தமிழ்', dir:'ltr', title:'Nebula<br>Bolts', titleShort:'Nebula Bolts – Cosmic Puzzle', subtitle:'காஸ்மிக் புதிர் • 300 நிலைகள்', play:'▶ விளையாடு', restart:'மீண்டும்', nextLevel:'அடுத்த நிலை', menuHint:'ஒளிரும் போல்ட்டை தட்டவும் → அதன் நுனி இருக்கும் திசையில் வெளியேறும்.<br>தடை இருந்தால் முதலில் அந்த போல்ட்டை அகற்றவும்! ⚡', gameHint:'போல்ட்டை தட்டவும் → நுனி திசையில் வெளியேறும் ⚡', level:'நிலை', score:'★', combo:'காம்போ', congrats:'✨ நிலை முடிந்தது ✨', levelClear:'நிலை {n} முடிந்தது! அருமை!', gameOver:'விளையாட்டு முடிந்தது', heartsOut:'கோர்கள் தீர்ந்தன! மதிப்பெண்: {s}', nextBtn:'அடுத்த நிலை' },
+  te: { name:'తెలుగు', dir:'ltr', title:'Nebula<br>Bolts', titleShort:'Nebula Bolts – Cosmic Puzzle', subtitle:'కాస్మిక్ పజిల్ • 300 దశలు', play:'▶ ఆడండి', restart:'మళ్ళీ', nextLevel:'తదుపరి దశ', menuHint:'మెరిసే బోల్ట్‌ను నొక్కండి → దాని కొన ఉన్న దిశలో బయటకు వెళ్తుంది.<br>అడ్డంకి ఉంటే ముందు ఆ బోల్ట్‌ను తీసేయండి! ⚡', gameHint:'బోల్ట్ నొక్కండి → కొన దిశలో బయటకు వెళ్తుంది ⚡', level:'దశ', score:'★', combo:'కాంబో', congrats:'✨ దశ పూర్తయింది ✨', levelClear:'దశ {n} పూర్తయింది! అద్భుతం!', gameOver:'ఆట ముగిసింది', heartsOut:'కోర్లు అయిపోయాయి! స్కోర్: {s}', nextBtn:'తదుపరి దశ' },
+  mr: { name:'मराठी', dir:'ltr', title:'Nebula<br>Bolts', titleShort:'Nebula Bolts – Cosmic Puzzle', subtitle:'कॉस्मिक कोडे • 300 टप्पे', play:'▶ खेळा', restart:'पुन्हा', nextLevel:'पुढील टप्पा', menuHint:'चमकणाऱ्या बोल्टवर टॅप करा → त्याच्या टोकाच्या दिशेने बाहेर जाईल.<br>रस्ता अडला असेल तर आधी अडवणारा बोल्ट काढा! ⚡', gameHint:'बोल्टवर टॅप → टोकाच्या दिशेने बाहेर जाईल ⚡', level:'टप्पा', score:'★', combo:'कॉम्बो', congrats:'✨ टप्पा पूर्ण ✨', levelClear:'टप्पा {n} पूर्ण! भारी!', gameOver:'खेळ संपला', heartsOut:'कोर संपले! स्कोर: {s}', nextBtn:'पुढील टप्पा' },
+  gu: { name:'ગુજરાતી', dir:'ltr', title:'Nebula<br>Bolts', titleShort:'Nebula Bolts – Cosmic Puzzle', subtitle:'કોસ્મિક કોયડો • 300 તબક્કા', play:'▶ રમો', restart:'ફરી', nextLevel:'આગળનો તબક્કો', menuHint:'ચમકતા બોલ્ટ પર ટેપ કરો → તેની ટોચની દિશામાં બહાર નીકળશે.<br>રસ્તો બંધ હોય તો પહેલા અડચણ વાળો બોલ્ટ કાઢો! ⚡', gameHint:'બોલ્ટ પર ટેપ → ટોચની દિશામાં બહાર નીકળશે ⚡', level:'તબક્કો', score:'★', combo:'કોમ્બો', congrats:'✨ તબક્કો પૂર્ણ ✨', levelClear:'તબક્કો {n} પૂર્ણ! શાનદાર!', gameOver:'રમત પૂરી', heartsOut:'કોર ખતમ! સ્કોર: {s}', nextBtn:'આગળનો તબક્કો' },
+  kn: { name:'ಕನ್ನಡ', dir:'ltr', title:'Nebula<br>Bolts', titleShort:'Nebula Bolts – Cosmic Puzzle', subtitle:'ಕಾಸ್ಮಿಕ್ ಒಗಟು • 300 ಹಂತಗಳು', play:'▶ ಆಡಿ', restart:'ಮತ್ತೆ', nextLevel:'ಮುಂದಿನ ಹಂತ', menuHint:'ಹೊಳೆಯುವ ಬೋಲ್ಟ್ ಟ್ಯಾಪ್ ಮಾಡಿ → ಅದರ ತುದಿ ಇರುವ ದಿಕ್ಕಿನಲ್ಲಿ ಹೊರಗೆ ಹೋಗುತ್ತದೆ.<br>ದಾರಿ ತಡೆಯಾಗಿದ್ದರೆ ಮೊದಲು ಆ ಬೋಲ್ಟ್ ತೆಗೆಯಿರಿ! ⚡', gameHint:'ಬೋಲ್ಟ್ ಟ್ಯಾಪ್ → ತುದಿ ದಿಕ್ಕಿನಲ್ಲಿ ಹೊರಗೆ ಹೋಗುತ್ತದೆ ⚡', level:'ಹಂತ', score:'★', combo:'ಕಾಂಬೋ', congrats:'✨ ಹಂತ ಪೂರ್ಣ ✨', levelClear:'ಹಂತ {n} ಪೂರ್ಣ! ಅದ್ಭುತ!', gameOver:'ಆಟ ಮುಗಿಯಿತು', heartsOut:'ಕೋರ್ ಖಾಲಿ! ಸ್ಕೋರ್: {s}', nextBtn:'ಮುಂದಿನ ಹಂತ' },
+  ml: { name:'മലയാളം', dir:'ltr', title:'Nebula<br>Bolts', titleShort:'Nebula Bolts – Cosmic Puzzle', subtitle:'കോസ്മിക് പസിൽ • 300 ഘട്ടങ്ങൾ', play:'▶ കളിക്കുക', restart:'വീണ്ടും', nextLevel:'അടുത്ത ഘട്ടം', menuHint:'തിളങ്ങുന്ന ബോൾട്ടിൽ ടാപ്പ് ചെയ്യുക → അതിന്റെ അറ്റം ഇരിക്കുന്ന ദിശയിലേക്ക് പുറത്തുപോകും.<br>വഴി തടഞ്ഞാൽ ആദ്യം തടയുന്ന ബോൾട്ട് മാറ്റുക! ⚡', gameHint:'ബോൾട്ടിൽ ടാപ്പ് → അറ്റത്തിന്റെ ദിശയിലേക്ക് പുറത്തുപോകും ⚡', level:'ഘട്ടം', score:'★', combo:'കോംബോ', congrats:'✨ ഘട്ടം പൂർത്തിയായി ✨', levelClear:'ഘട്ടം {n} പൂർത്തിയായി! മികച്ചത്!', gameOver:'കളി കഴിഞ്ഞു', heartsOut:'കോറുകൾ തീർന്നു! സ്കോർ: {s}', nextBtn:'അടുത്ത ഘട്ടം' },
+  pa: { name:'ਪੰਜਾਬੀ', dir:'ltr', title:'Nebula<br>Bolts', titleShort:'Nebula Bolts – Cosmic Puzzle', subtitle:'ਕੌਸਮਿਕ ਪਹੇਲੀ • 300 ਪੜਾਅ', play:'▶ ਖੇਡੋ', restart:'ਦੁਬਾਰਾ', nextLevel:'ਅਗਲਾ ਪੜਾਅ', menuHint:'ਚਮਕਦੇ ਬੋਲਟ ਤੇ ਟੈਪ ਕਰੋ → ਇਸਦੀ ਨੋਕ ਦੀ ਦਿਸ਼ਾ ਵਿੱਚ ਨਿਕਲ ਜਾਵੇਗਾ।<br>ਰਸਤਾ ਬੰਦ ਹੋਵੇ ਤਾਂ ਪਹਿਲਾਂ ਰੋਕਣ ਵਾਲਾ ਬੋਲਟ ਹਟਾਓ! ⚡', gameHint:'ਬੋਲਟ ਤੇ ਟੈਪ → ਨੋਕ ਦੀ ਦਿਸ਼ਾ ਵਿੱਚ ਨਿਕਲੇਗਾ ⚡', level:'ਪੜਾਅ', score:'★', combo:'ਕੌਂਬੋ', congrats:'✨ ਪੜਾਅ ਪੂਰਾ ✨', levelClear:'ਪੜਾਅ {n} ਪੂਰਾ! ਸ਼ਾਨਦਾਰ!', gameOver:'ਖੇਡ ਖਤਮ', heartsOut:'ਕੋਰ ਖਤਮ! ਸਕੋਰ: {s}', nextBtn:'ਅਗਲਾ ਪੜਾਅ' },
+  ur: { name:'اردو', dir:'rtl', title:'Nebula<br>Bolts', titleShort:'Nebula Bolts – Cosmic Puzzle', subtitle:'کائناتی پہیلی • 300 مراحل', play:'▶ کھیلیں', restart:'دوبارہ', nextLevel:'اگلا مرحلہ', menuHint:'چمکتے بولٹ پر ٹیپ کریں → اس کی نوک کی سمت نکل جائے گا۔<br>راستہ بند ہو تو پہلے روکنے والا بولٹ ہٹائیں! ⚡', gameHint:'بولٹ پر ٹیپ → نوک کی سمت نکلے گا ⚡', level:'مرحلہ', score:'★', combo:'کومبو', congrats:'✨ مرحلہ مکمل ✨', levelClear:'مرحلہ {n} مکمل! شاندار!', gameOver:'کھیل ختم', heartsOut:'کور ختم! سکور: {s}', nextBtn:'اگلا مرحلہ' },
+  ar: { name:'العربية', dir:'rtl', title:'Nebula<br>Bolts', titleShort:'Nebula Bolts – Cosmic Puzzle', subtitle:'لغز كوني • 300 مرحلة', play:'▶ ابدأ', restart:'إعادة', nextLevel:'المرحلة التالية', menuHint:'اضغط على البرق المتوهج → يخرج في اتجاه طرفه.<br>إذا كان الطريق مسدوداً، أزل البرق العائق أولاً! ⚡', gameHint:'اضغط على البرق → يخرج في اتجاه طرفه ⚡', level:'مرحلة', score:'★', combo:'كومبو', congrats:'✨ اكتملت المرحلة ✨', levelClear:'المرحلة {n} مكتملة! رائع!', gameOver:'انتهت اللعبة', heartsOut:'نفدت الأنوية! النتيجة: {s}', nextBtn:'المرحلة التالية' },
+  es: { name:'Español', dir:'ltr', title:'Nebula<br>Bolts', titleShort:'Nebula Bolts – Cosmic Puzzle', subtitle:'PUZLE CÓSMICO • 300 NIVELES', play:'▶ JUGAR', restart:'Reiniciar', nextLevel:'Siguiente nivel', menuHint:'Toca un rayo brillante → sale en la dirección de su punta.<br>Si está bloqueado, ¡quita primero el rayo que bloquea! ⚡', gameHint:'Toca un rayo → sale en la dirección de su punta ⚡', level:'Nivel', score:'★', combo:'COMBO', congrats:'✨ ¡Nivel completo! ✨', levelClear:'¡Nivel {n} superado! ¡Estelar!', gameOver:'Fin del juego', heartsOut:'¡Núcleos agotados! Puntuación: {s}', nextBtn:'Siguiente nivel' },
+  fr: { name:'Français', dir:'ltr', title:'Nebula<br>Bolts', titleShort:'Nebula Bolts – Cosmic Puzzle', subtitle:'PUZZLE COSMIQUE • 300 NIVEAUX', play:'▶ JOUER', restart:'Recommencer', nextLevel:'Niveau suivant', menuHint:'Touche un éclair brillant → il sort dans la direction de sa pointe.<br>Si bloqué, retire d\'abord l\'éclair qui bloque ! ⚡', gameHint:'Touche un éclair → sort dans la direction de sa pointe ⚡', level:'Niveau', score:'★', combo:'COMBO', congrats:'✨ Niveau terminé ✨', levelClear:'Niveau {n} réussi ! Stellar !', gameOver:'Game Over', heartsOut:'Plus de cœurs ! Score : {s}', nextBtn:'Niveau suivant' },
+  de: { name:'Deutsch', dir:'ltr', title:'Nebula<br>Bolts', titleShort:'Nebula Bolts – Cosmic Puzzle', subtitle:'KOSMISCHES PUZZLE • 300 LEVEL', play:'▶ SPIELEN', restart:'Neustart', nextLevel:'Nächstes Level', menuHint:'Tippe einen leuchtenden Blitz an → er schießt in Richtung seiner Spitze hinaus.<br>Wenn blockiert, entferne zuerst den blockierenden Blitz! ⚡', gameHint:'Blitz antippen → schießt in Richtung seiner Spitze ⚡', level:'Level', score:'★', combo:'COMBO', congrats:'✨ Level geschafft ✨', levelClear:'Level {n} geschafft! Fantastisch!', gameOver:'Game Over', heartsOut:'Keine Kerne mehr! Punkte: {s}', nextBtn:'Nächstes Level' },
+  pt: { name:'Português', dir:'ltr', title:'Nebula<br>Bolts', titleShort:'Nebula Bolts – Cosmic Puzzle', subtitle:'QUEBRA-CABEÇA CÓSMICO • 300 NÍVEIS', play:'▶ JOGAR', restart:'Reiniciar', nextLevel:'Próximo nível', menuHint:'Toque num raio brilhante → sai na direção da ponta.<br>Se bloqueado, remova primeiro o raio que bloqueia! ⚡', gameHint:'Toque num raio → sai na direção da ponta ⚡', level:'Nível', score:'★', combo:'COMBO', congrats:'✨ Nível completo ✨', levelClear:'Nível {n} superado! Estelar!', gameOver:'Fim de jogo', heartsOut:'Sem núcleos! Pontuação: {s}', nextBtn:'Próximo nível' },
+  ru: { name:'Русский', dir:'ltr', title:'Nebula<br>Bolts', titleShort:'Nebula Bolts – Cosmic Puzzle', subtitle:'КОСМИЧЕСКАЯ ГОЛОВОЛОМКА • 300 УРОВНЕЙ', play:'▶ ИГРАТЬ', restart:'Заново', nextLevel:'Следующий уровень', menuHint:'Нажми на светящуюся молнию → она вылетит в направлении острия.<br>Если путь заблокирован, сначала убери мешающую молнию! ⚡', gameHint:'Нажми на молнию → вылетит в направлении острия ⚡', level:'Уровень', score:'★', combo:'КОМБО', congrats:'✨ Уровень пройден ✨', levelClear:'Уровень {n} пройден! Звёздно!', gameOver:'Игра окончена', heartsOut:'Ядра закончились! Счёт: {s}', nextBtn:'Следующий уровень' },
+  ja: { name:'日本語', dir:'ltr', title:'Nebula<br>Bolts', titleShort:'Nebula Bolts – Cosmic Puzzle', subtitle:'コズミックパズル • 300ステージ', play:'▶ プレイ', restart:'リスタート', nextLevel:'次のステージ', menuHint:'光るボルトをタップ → 先端の方向に発射されます。<br>道が塞がれていたら、先に邪魔なボルトを消そう！ ⚡', gameHint:'ボルトをタップ → 先端の方向に発射 ⚡', level:'ステージ', score:'★', combo:'コンボ', congrats:'✨ ステージクリア ✨', levelClear:'ステージ{n}クリア！素晴らしい！', gameOver:'ゲームオーバー', heartsOut:'コアが尽きた！スコア: {s}', nextBtn:'次のステージ' },
+  ko: { name:'한국어', dir:'ltr', title:'Nebula<br>Bolts', titleShort:'Nebula Bolts – Cosmic Puzzle', subtitle:'우주 퍼즐 • 300 스테이지', play:'▶ 시작', restart:'다시 시작', nextLevel:'다음 스테이지', menuHint:'빛나는 볼트를 탭하세요 → 끝 방향으로 발사됩니다.<br>길이 막혀 있으면 먼저 막는 볼트를 치우세요! ⚡', gameHint:'볼트 탭 → 끝 방향으로 발사 ⚡', level:'스테이지', score:'★', combo:'콤보', congrats:'✨ 스테이지 클리어 ✨', levelClear:'스테이지 {n} 클리어! 멋져요!', gameOver:'게임 오버', heartsOut:'코어 소진! 점수: {s}', nextBtn:'다음 스테이지' },
+  zh: { name:'中文', dir:'ltr', title:'Nebula<br>Bolts', titleShort:'Nebula Bolts – Cosmic Puzzle', subtitle:'宇宙解谜 • 300 关', play:'▶ 开始游戏', restart:'重新开始', nextLevel:'下一关', menuHint:'点击发光闪电 → 它会朝尖端方向射出。<br>如果被挡住，先移开挡路的闪电！ ⚡', gameHint:'点击闪电 → 朝尖端方向射出 ⚡', level:'关卡', score:'★', combo:'连击', congrats:'✨ 关卡通过 ✨', levelClear:'第 {n} 关通过！太棒了！', gameOver:'游戏结束', heartsOut:'能量核心耗尽！得分: {s}', nextBtn:'下一关' }
+};
+
+let currentLang = 'en';
+function t(key, vars) {
+  const dict = I18N[currentLang] || I18N.en;
+  let str = dict[key] !== undefined ? dict[key] : (I18N.en[key] || key);
+  if (vars) for (const k in vars) str = str.replace('{'+k+'}', vars[k]);
+  return str;
+}
+function applyTranslations() {
+  document.querySelectorAll('[data-i18n]').forEach(el => { el.innerHTML = t(el.getAttribute('data-i18n')); });
+  const dir = (I18N[currentLang] && I18N[currentLang].dir) || 'ltr';
+  document.body.setAttribute('dir', dir);
+  if (typeof levelIndex !== 'undefined') {
+    const themeName = currentTheme && currentTheme.name ? ` · ${currentTheme.name}` : '';
+    levelLabel.textContent = `${t('level')} ${levelIndex + 1}/${TOTAL_LEVELS}${themeName}`;
+  }
+  restartBtn.textContent = t('restart');
+  nextBtn.textContent = t('nextLevel');
+  comboLabel.textContent = combo >= 2 ? `${t('combo')} x${combo}` : '';
+}
+function buildLangSelector() {
+  const sel = document.getElementById('langSelect');
+  sel.innerHTML = '';
+  for (const code in I18N) { const opt = document.createElement('option'); opt.value = code; opt.textContent = I18N[code].name; sel.appendChild(opt); }
+  const saved = SafeStorage.get('nebula_lang') || 'en';
+  if (I18N[saved]) currentLang = saved;
+  sel.value = currentLang;
+  sel.addEventListener('change', () => { currentLang = sel.value; SafeStorage.set('nebula_lang', currentLang); applyTranslations(); });
+}
+
+// ============ 300 UNIQUE THEMES ============
+const THEME_NAMES = ['Nebula','Aurora','Cosmos','Pulsar','Quasar','Vortex','Galaxy','Nova','Eclipse','Horizon','Zenith','Nadir','Prism','Flux','Rift','Orbit','Stellar','Lunar','Solar','Comet','Meteor','Astro','Quantum','Photon','Plasma','Fusion','Fission','Chroma','Spectra','Lumen','Umbra','Penumbra'];
+function hslToRgb(h, s, l) { h = ((h % 360) + 360) % 360 / 360; s /= 100; l /= 100; const a = s * Math.min(l, 1 - l); const f = n => { const k = (n + h * 12) % 12; return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); }; return [Math.round(f(0)*255), Math.round(f(8)*255), Math.round(f(4)*255)]; }
+function rgbToHex(r,g,b){ return '#' + [r,g,b].map(x=>x.toString(16).padStart(2,'0')).join(''); }
+const THEMES = [];
+for (let i = 0; i < 300; i++) {
+  const hue = (i * 37) % 360; const hue2 = (hue + 60) % 360;
+  const bg = rgbToHex(...hslToRgb(hue, 55, 8)); const boardBg = rgbToHex(...hslToRgb(hue, 50, 12));
+  const bolt = rgbToHex(...hslToRgb(hue, 95, 60)); const bolt2 = rgbToHex(...hslToRgb(hue2, 95, 60));
+  const accent = rgbToHex(...hslToRgb((hue+180)%360, 95, 65));
+  const dotR = hslToRgb(hue, 90, 55); const glowR = hslToRgb(hue, 95, 60);
+  THEMES.push({ bg, boardBg, bolt, bolt2, accent, dot: `rgba(${dotR[0]},${dotR[1]},${dotR[2]},0.18)`, glow: `rgba(${glowR[0]},${glowR[1]},${glowR[2]},0.6)`, name: THEME_NAMES[i % THEME_NAMES.length] + ' ' + (Math.floor(i / THEME_NAMES.length) + 1) });
+}
+function getThemeForLevel(idx){ return THEMES[idx % THEMES.length]; }
+
+// ============ GAME CONSTANTS ============
+const UP=[-1,0], DOWN=[1,0], LEFT=[0,-1], RIGHT=[0,1];
+const ALL_DIRS=[UP,DOWN,LEFT,RIGHT];
+const TOTAL_LEVELS = 300;
+
+function getLevelConfig(idx) {
+  let size, count;
+  if (idx < 10) { size = 5; count = 6 + Math.floor(idx / 5); }
+  else if (idx < 25) { size = 5; count = 9 + Math.floor((idx - 10) / 5); }
+  else if (idx < 40) { size = 5; count = 13 + Math.floor((idx - 25) / 5); }
+  else if (idx < 70) { size = 6; count = 14 + Math.floor((idx - 40) / 6); }
+  else if (idx < 120) { size = 6; count = 20 + Math.floor((idx - 70) / 10); }
+  else if (idx < 180) { size = 7; count = 20 + Math.floor((idx - 120) / 12); }
+  else { size = 8; count = 25 + Math.floor((idx - 180) / 15); }
+  count = Math.min(count, size * size - 4); count = Math.max(count, 6);
+  return { size, count };
+}
+
+let levelIndex=0, gridSize=5, arrows=[], hearts=5, maxHearts=5, score=0, combo=0, animating=false, cellSize=60;
+let currentTheme=THEMES[0], particles=[];
+let levelsPlayedSinceAd = 0;
+
+const canvas=document.getElementById('board'), ctx=canvas.getContext('2d');
+const levelLabel=document.getElementById('levelLabel'), scoreLabel=document.getElementById('scoreLabel');
+const comboLabel=document.getElementById('comboLabel');
+const heartsEl=document.getElementById('hearts'), overlay=document.getElementById('overlay');
+const overlayTitle=document.getElementById('overlayTitle'), overlayMsg=document.getElementById('overlayMsg');
+const overlayScore=document.getElementById('overlayScore'), overlayBtn=document.getElementById('overlayBtn');
+const restartBtn=document.getElementById('restartBtn'), nextBtn=document.getElementById('nextBtn');
+const menuScreen=document.getElementById('menuScreen'), menuPlay=document.getElementById('menuPlay');
+
+// ============ AUDIO ============
+let audioCtx=null;
+function getAudioCtx() { if (!audioCtx) { try { audioCtx = new (window.AudioContext||window.webkitAudioContext)(); } catch(e){ audioCtx=null; } } if (audioCtx && audioCtx.state==='suspended') audioCtx.resume(); return audioCtx; }
+function playTone(freq,duration,type='sine',vol=0.15,startTime=0,slideTo=null) {
+  const ac=getAudioCtx(); if(!ac) return;
+  const t0=ac.currentTime+startTime;
+  const osc=ac.createOscillator(), gain=ac.createGain();
+  osc.type=type; osc.frequency.setValueAtTime(freq,t0);
+  if(slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo,t0+duration);
+  gain.gain.setValueAtTime(vol,t0); gain.gain.exponentialRampToValueAtTime(0.001,t0+duration);
+  osc.connect(gain); gain.connect(ac.destination);
+  osc.start(t0); osc.stop(t0+duration+0.02);
+}
+// SAHI arrow — ek clean swoosh
+function sfxShoot(){ playTone(900, 0.18, 'sine', 0.12, 0, 400); }
+// GALAT arrow — ek clear fire buzz
+function sfxBlock(){ playTone(180, 0.2, 'sawtooth', 0.15, 0, 90); }
+// Level complete — happy fanfare
+function sfxComplete(){ const n=[523.25,659.25,783.99,1046.5,1318.5,1568]; n.forEach((f,i)=>{ playTone(f,0.3,'triangle',0.12,i*0.10); playTone(f*2,0.15,'sine',0.04,i*0.10); }); [523.25,659.25,783.99,1046.5].forEach(f=>playTone(f,0.8,'sine',0.07,0.7)); }
+// Game over — sad
+function sfxGameOver(){ [440,330,220,165].forEach((f,i)=>playTone(f,0.35,'sawtooth',0.08,i*0.18)); }
+// Combo — chime
+function sfxCombo(){ playTone(1760,0.1,'sine',0.06,0,2400); }
+
+// ============ SCORE ============
+let displayedScore=0, scoreAnimating=false;
+function updateScore(delta){ score+=delta; if(score<0) score=0; animateScore(); }
+function animateScore() { if (scoreAnimating) return; scoreAnimating=true; const start=displayedScore, target=score, dur=400, t0=performance.now(); function step(now) { const tm=Math.min(1,(now-t0)/dur); const ease=tm<0.5?2*tm*tm:1-Math.pow(-2*tm+2,2)/2; displayedScore=Math.round(start+(target-start)*ease); scoreLabel.textContent=`${t('score')} ${displayedScore}`; if(tm<1) requestAnimationFrame(step); else { displayedScore=target; scoreAnimating=false; } } requestAnimationFrame(step); }
+
+// ============ PARTICLES ============
+function spawnParticles(x,y,color){ for(let i=0;i<8;i++) particles.push({x,y,vx:(Math.random()-0.5)*4,vy:(Math.random()-0.5)*4,life:1,color,size:2.5+Math.random()*3}); }
+function updateParticles(dt){ particles=particles.filter(p=>{ p.x+=p.vx*dt*60; p.y+=p.vy*dt*60; p.vy+=0.1; p.life-=dt*2; return p.life>0; }); }
+function drawParticles(){ particles.forEach(p=>{ ctx.globalAlpha=Math.max(0,p.life); ctx.fillStyle=p.color; ctx.beginPath(); ctx.arc(p.x*cellSize,p.y*cellSize,p.size,0,Math.PI*2); ctx.fill(); }); ctx.globalAlpha=1; }
+
+// ============ GENERATOR ============
+function generateLevel(size,count){ for(let a=0;a<600;a++){ const r=tryGenerate(size,count); if(r && hasAtLeastOneEscapable(r,size)) return r; } for(let c=count-1;c>=2;c--){ for(let a=0;a<250;a++){ const r=tryGenerate(size,c); if(r && hasAtLeastOneEscapable(r,size)) return r; } } return []; }
+function hasAtLeastOneEscapable(arrowsArr, size){ const occ = {}; arrowsArr.forEach((a,i)=>{ a.path.forEach(([r,c])=>{ occ[r+','+c]=i; }); }); for(let i=0;i<arrowsArr.length;i++){ const a = arrowsArr[i]; const [dr,dc] = a.dir; const [hr,hc] = a.path[a.path.length-1]; let r=hr+dr, c=hc+dc, clear=true; while(r>=0 && r<size && c>=0 && c<size){ const k=r+','+c; if(occ[k]!==undefined && occ[k]!==i){ clear=false; break; } r+=dr; c+=dc; } if(clear) return true; } return false; }
+function tryGenerate(size,count){ const grid=Array.from({length:size},()=>Array(size).fill(null)); const placed=[]; let tries=0, maxTries=count*80; while(placed.length<count && tries<maxTries){ tries++; const arrow=tryPlaceArrow(size,grid); if(arrow){ placed.push(arrow); arrow.path.forEach(([r,c])=>{ grid[r][c]=placed.length-1; }); } } if(placed.length<count) return null; return placed; }
+function tryPlaceArrow(size,grid){ for(let a=0;a<120;a++){ const dir=ALL_DIRS[Math.floor(Math.random()*ALL_DIRS.length)]; const maxLen=Math.min(size,5); if(maxLen<2) return null; const len=2+Math.floor(Math.random()*(maxLen-1)); const candidates=[]; for(let r=0;r<size;r++) for(let c=0;c<size;c++){ if(grid[r][c]!==null) continue; let er=r+dir[0], ec=c+dir[1], clear=true; while(er>=0&&er<size&&ec>=0&&ec<size){ if(grid[er][ec]!==null){clear=false;break;} er+=dir[0]; ec+=dir[1]; } if(!clear) continue; let bodyOk=true; const bodyCells=[]; for(let i=1;i<len;i++){ const br=r-dir[0]*i, bc=c-dir[1]*i; if(br<0||br>=size||bc<0||bc>=size||grid[br][bc]!==null){ bodyOk=false; break; } bodyCells.push([br,bc]); } if(!bodyOk) continue; candidates.push({head:[r,c],body:bodyCells}); } if(candidates.length===0) continue; const pick=candidates[Math.floor(Math.random()*candidates.length)]; const [hr,hc]=pick.head; const path=pick.body.slice().reverse(); path.push([hr,hc]); const last=path[path.length-1], prev=path[path.length-2]; if(last[0]-prev[0]!==dir[0]||last[1]-prev[1]!==dir[1]) continue; let er=hr+dir[0], ec=hc+dir[1], clear=true; while(er>=0&&er<size&&ec>=0&&ec<size){ if(grid[er][ec]!==null){clear=false;break;} er+=dir[0]; ec+=dir[1]; } if(!clear) continue; return {path,dir}; } return null; }
+
+function cellKey(r,c){ return r+','+c; }
+function buildOccupancy(){ const occ={}; arrows.forEach((a,i)=>{ if(a.dead) return; a.path.forEach(([r,c])=>{ occ[cellKey(Math.round(r),Math.round(c))]=i; }); }); return occ; }
+function canEscape(arrow){ const occ=buildOccupancy(); const [dr,dc]=arrow.dir; const [hr,hc]=arrow.path[arrow.path.length-1]; const myIdx=arrows.indexOf(arrow); let r=Math.round(hr)+dr, c=Math.round(hc)+dc; while(r>=0&&r<gridSize&&c>=0&&c<gridSize){ const k=cellKey(r,c); if(occ[k]!==undefined && occ[k]!==myIdx) return false; r+=dr; c+=dc; } return true; }
+
+// ============ RENDER ============
+function resizeCanvas(){ const rect=canvas.parentElement.getBoundingClientRect(); const dpr=window.devicePixelRatio||1; canvas.width=rect.width*dpr; canvas.height=rect.height*dpr; ctx.setTransform(dpr,0,0,dpr,0,0); cellSize=rect.width/gridSize; render(); }
+function drawStars(){ const w=canvas.width/(window.devicePixelRatio||1); const h=canvas.height/(window.devicePixelRatio||1); ctx.fillStyle='rgba(255,255,255,0.35)'; for(let i=0;i<30;i++){ const sx=((i*73.13)%1)*w, sy=((i*37.71)%1)*h; const tw=0.5+0.5*Math.sin(performance.now()/1000+i); ctx.globalAlpha=0.15+0.35*tw; ctx.beginPath(); ctx.arc(sx,sy,0.8+(i%3)*0.4,0,Math.PI*2); ctx.fill(); } ctx.globalAlpha=1; }
+let lastFrame=0;
+function render(){ const w=canvas.width/(window.devicePixelRatio||1); const h=canvas.height/(window.devicePixelRatio||1); const now=performance.now(); const dt=lastFrame?Math.min(0.05,(now-lastFrame)/1000):0; lastFrame=now; ctx.clearRect(0,0,w,h); ctx.fillStyle=currentTheme.boardBg; ctx.fillRect(0,0,w,h); drawStars(); ctx.fillStyle=currentTheme.dot; for(let r=0;r<gridSize;r++) for(let c=0;c<gridSize;c++){ ctx.beginPath(); ctx.arc(c*cellSize+cellSize/2,r*cellSize+cellSize/2,1.6,0,Math.PI*2); ctx.fill(); } updateParticles(dt); drawParticles(); arrows.forEach(a=>{ if(!a.dead) drawArrow(a); }); }
+function drawArrow(a){ const [dr,dc]=a.dir, path=a.path; const cx=(c)=>c*cellSize+cellSize/2, cy=(r)=>r*cellSize+cellSize/2; ctx.save(); if(a.shake){ const perp=[dc,-dr]; ctx.translate(perp[0]*a.shake*cellSize*0.15,perp[1]*a.shake*cellSize*0.15); } ctx.shadowColor=currentTheme.glow; ctx.shadowBlur=12; const grad=ctx.createLinearGradient(cx(path[0][1]),cy(path[0][0]),cx(path[path.length-1][1]),cy(path[path.length-1][0])); grad.addColorStop(0,currentTheme.bolt2); grad.addColorStop(1,currentTheme.bolt); ctx.strokeStyle=grad; ctx.fillStyle=currentTheme.bolt; ctx.lineWidth=Math.max(3,cellSize*0.10); ctx.lineCap='round'; ctx.lineJoin='round'; ctx.beginPath(); path.forEach(([r,c],i)=>{ const x=cx(c),y=cy(r); if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y); }); ctx.stroke(); ctx.shadowBlur=0; ctx.strokeStyle='rgba(255,255,255,0.5)'; ctx.lineWidth=Math.max(1.2,cellSize*0.035); ctx.beginPath(); path.forEach(([r,c],i)=>{ const x=cx(c),y=cy(r); if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y); }); ctx.stroke(); const [hr,hc]=path[path.length-1]; const hx=cx(hc), hy=cy(hr); const angle=Math.atan2(dr,dc); const headSize=cellSize*0.34; const tipX=hx+Math.cos(angle)*headSize*0.5, tipY=hy+Math.sin(angle)*headSize*0.5; const baseX=hx-Math.cos(angle)*headSize*0.5, baseY=hy-Math.sin(angle)*headSize*0.5; const perpX=-Math.sin(angle)*headSize*0.5, perpY=Math.cos(angle)*headSize*0.5; ctx.shadowColor=currentTheme.glow; ctx.shadowBlur=14; ctx.fillStyle=currentTheme.bolt; ctx.beginPath(); ctx.moveTo(tipX,tipY); ctx.lineTo(baseX+perpX,baseY+perpY); ctx.lineTo(baseX-perpX,baseY-perpY); ctx.closePath(); ctx.fill(); ctx.shadowBlur=0; ctx.fillStyle='rgba(255,255,255,0.75)'; ctx.beginPath(); ctx.arc(hx,hy,headSize*0.16,0,Math.PI*2); ctx.fill(); ctx.restore(); }
+
+// ============ GAME LOGIC ============
+function loadLevel(idx){
+  levelIndex=idx; combo=0;
+  const cfg=getLevelConfig(idx);
+  gridSize=cfg.size;
+  currentTheme=getThemeForLevel(idx);
+  document.body.style.background=currentTheme.bg;
+  canvas.style.background=currentTheme.boardBg;
+  levelLabel.style.color=currentTheme.bolt;
+  levelLabel.style.textShadow=`0 0 6px ${currentTheme.glow}`;
+  scoreLabel.style.color=currentTheme.accent;
+  scoreLabel.style.textShadow=`0 0 6px ${currentTheme.accent}`;
+  const generated=generateLevel(cfg.size,cfg.count);
+  arrows=generated.map((a,i)=>({...a,id:i,dead:false,shake:0}));
+  hearts=maxHearts; animating=false; particles=[];
+  updateHearts();
+  levelLabel.textContent=`${t('level')} ${idx+1}/${TOTAL_LEVELS} · ${currentTheme.name}`;
+  comboLabel.textContent='';
+  overlay.classList.remove('show');
+  nextBtn.disabled=true;
+  resizeCanvas(); render();
+  Poki.gameplayStart();
+}
+function updateHearts(){ heartsEl.innerHTML=''; for(let i=0;i<maxHearts;i++){ const span=document.createElement('span'); span.className='core'+(i<hearts?'':' lost'); span.textContent='✦'; heartsEl.appendChild(span); } }
+function handleClick(r,c){ if(animating) return; const occ=buildOccupancy(); const idx=occ[cellKey(r,c)]; if(idx===undefined) return; const arrow=arrows[idx]; if(arrow.dead) return; if(canEscape(arrow)) escapeArrow(arrow); else { hearts=Math.max(0,hearts-1); combo=0; comboLabel.textContent=''; updateHearts(); sfxBlock(); shakeArrow(arrow); updateScore(-5); if(hearts===0){ sfxGameOver(); Poki.gameplayStop(); setTimeout(()=>{ Poki.commercialBreak().then(()=>{ showOverlay(t('gameOver'),t('heartsOut',{s:score}),t('restart'),()=>{ score=Math.max(0,score-20); loadLevel(levelIndex); }); }); },700); } } }
+function shakeArrow(arrow){ const start=performance.now(), duration=450; function step(now){ const tm=(now-start)/duration; if(tm<1){ arrow.shake=Math.sin(tm*Math.PI*6)*(1-tm); render(); requestAnimationFrame(step); } else { arrow.shake=0; render(); } } requestAnimationFrame(step); }
+function escapeArrow(arrow){
+  animating=true; sfxShoot(); combo++;
+  if(combo>=2){ comboLabel.textContent=`${t('combo')} x${combo}`; }
+  const [dr,dc]=arrow.dir;
+  const startPath=arrow.path.map(([r,c])=>[r,c]);
+  const start=performance.now(), duration=750, maxDist=gridSize+4;
+  function step(now){
+    const tm=Math.min(1,(now-start)/duration);
+    const ease=tm<0.5?2*tm*tm:1-Math.pow(-2*tm+2,2)/2;
+    const dist=ease*maxDist;
+    arrow.path=startPath.map(([r,c])=>[r+dr*dist,c+dc*dist]);
+    if(Math.random()<0.5){ const [hr,hc]=arrow.path[arrow.path.length-1]; spawnParticles(hc,hr,currentTheme.bolt); }
+    render();
+    if(tm<1) requestAnimationFrame(step);
+    else {
+      arrow.path=startPath; arrow.dead=true; animating=false;
+      let pts=10;
+      if(combo>=2){ pts+=Math.min(combo*2,15); sfxCombo(); }
+      updateScore(pts);
+      render();
+      checkWin();
+    }
+  }
+  requestAnimationFrame(step);
+}
+function checkWin(){ const alive=arrows.filter(a=>!a.dead); if(alive.length===0){ sfxComplete(); const isLast=levelIndex>=TOTAL_LEVELS-1; nextBtn.disabled=isLast; updateScore(50); for(let i=0;i<20;i++) spawnParticles(Math.random()*gridSize,Math.random()*gridSize,currentTheme.accent); levelsPlayedSinceAd++; const doOverlay = () => { showOverlay(t('congrats'),t('levelClear',{n:levelIndex+1}),t('nextBtn'),()=>{ if(isLast){ score=0; displayedScore=0; scoreLabel.textContent=`${t('score')} 0`; loadLevel(0); } else loadLevel(levelIndex+1); },`${t('score')} ${score}`); }; if(levelsPlayedSinceAd % 3 === 0 && Poki.ready){ Poki.gameplayStop(); Poki.commercialBreak().then(doOverlay); } else { setTimeout(doOverlay, 300); } } }
+function showOverlay(title,msg,btnText,cb,scoreText=''){ overlayTitle.textContent=title; overlayMsg.textContent=msg; overlayScore.textContent=scoreText; overlayBtn.textContent=btnText; overlayBtn.onclick=()=>{ overlay.classList.remove('show'); cb(); }; overlay.classList.add('show'); }
+
+canvas.addEventListener('pointerdown',(e)=>{ getAudioCtx(); const rect=canvas.getBoundingClientRect(); const x=e.clientX-rect.left, y=e.clientY-rect.top; const c=Math.floor(x/cellSize), r=Math.floor(y/cellSize); if(r>=0&&r<gridSize&&c>=0&&c<gridSize) handleClick(r,c); });
+restartBtn.addEventListener('click',()=>{ Poki.gameplayStop(); loadLevel(levelIndex); });
+nextBtn.addEventListener('click',()=>{ if(levelIndex<TOTAL_LEVELS-1) loadLevel(levelIndex+1); });
+window.addEventListener('resize',()=>{ resizeCanvas(); });
+menuPlay.addEventListener('click',()=>{ getAudioCtx(); menuScreen.classList.add('hide'); setTimeout(()=>{ menuScreen.style.display='none'; resizeCanvas(); },400); loadLevel(0); });
+
+function loop(){ render(); requestAnimationFrame(loop); }
+
+buildLangSelector();
+applyTranslations();
+loadLevel(0);
+loop();
+Poki.init().then((ok) => { console.log('PokiSDK ready:', ok); Poki.loadingFinished(); });
+</script>
+</body>
+</html>
